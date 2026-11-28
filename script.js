@@ -124,7 +124,7 @@
       document.body.removeChild(ta);
     } catch (e) { ok = false; }
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); ok = true; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).catch(function () {}); ok = true; }
     } catch (e2) { /* bỏ qua */ }
     return ok;
   }
@@ -134,6 +134,7 @@
     if (!t) {
       $("receipt-body").innerHTML = '<p class="r-empty">Bấm dấu + để chọn gói cần nạp</p>';
       $("order-label").textContent = "Chat Zalo";
+      $("copy-hint").hidden = true;
       return;
     }
     var rows = "";
@@ -227,8 +228,9 @@
     var btn = $("copy-bank");
     btn.addEventListener("click", function () {
       var no = $("bank-no").textContent.replace(/\s+/g, "");
-      var done = function () { btn.textContent = "Đã sao chép"; setTimeout(function () { btn.textContent = "Sao chép số tài khoản"; }, 2000); };
-      try { navigator.clipboard.writeText(no).then(done); } catch (err) { /* bỏ qua */ }
+      var ok = copyText(no);
+      btn.textContent = ok ? "Đã sao chép" : "Hãy chọn số và sao chép thủ công";
+      setTimeout(function () { btn.textContent = "Sao chép số tài khoản"; }, 2000);
     });
   }
 
@@ -239,7 +241,8 @@
     var next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, 2, 0, 0);
     if (next <= now.getTime()) next += 7 * 86400000;
     var diff = next - now.getTime();
-    $("reset-countdown").textContent = "Còn " + Math.floor(diff / 86400000) + " ngày " + Math.floor((diff % 86400000) / 3600000) + " giờ nữa.";
+    var days = Math.floor(diff / 86400000), hours = Math.floor((diff % 86400000) / 3600000);
+    $("reset-countdown").textContent = "Còn " + (days > 0 ? days + " ngày " : "") + hours + " giờ nữa.";
   }
 
   // ===== Tỷ giá Vietcombank (rates.json do GitHub Actions cập nhật) =====
@@ -261,6 +264,7 @@
   setupOrderButton();
   setupCopyBank();
   renderCountdown();
+  setInterval(renderCountdown, 60000);
   render();
   loadRate().then(render);
 })();
