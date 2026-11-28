@@ -386,3 +386,12 @@ img, svg, video, iframe { max-width: 100%; }
   .calc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
 }
+
+/* ---------- Nội dung đơn gửi Zalo ---------- */
+.order-preview { margin: 14px 0 0; display: grid; gap: 6px; }
+.order-preview label { font-weight: 700; font-size: .9rem; color: var(--muted); }
+.order-preview textarea {
+  width: 100%; resize: none; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink);
+  background: #FFFBEA; border: 2px dashed var(--gold-dark); border-radius: 12px; padding: 10px 12px;
+}
+.copy-hint.bad { color: #C21F1A; }

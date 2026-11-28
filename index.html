@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -220,7 +220,12 @@
             <svg class="ico" width="22" height="22" aria-hidden="true" focusable="false"><use href="#zalo"/></svg>
             <span id="order-label">Chat Zalo</span>
           </a>
-          <p class="copy-hint" id="copy-hint" hidden>Đã sao chép nội dung đơn. Dán vào Zalo để gửi.</p>
+          <p class="copy-hint" id="copy-hint" hidden></p>
+          <div class="order-preview" id="order-preview" hidden>
+            <label for="order-text">Nội dung đơn (tự sao chép khi bấm nút Zalo)</label>
+            <textarea id="order-text" readonly rows="9"></textarea>
+            <button type="button" class="copy-btn" id="copy-order">Sao chép nội dung</button>
+          </div>
           <p class="time-line">⏱ Nạp xong trong khoảng 30 phút</p>
         </div>
       </div>
@@ -305,6 +310,6 @@
   <span>Chat Zalo</span>
 </a>
 
-<script src="script.js?v=6"></script>
+<script src="script.js?v=7"></script>
 </body>
 </html>

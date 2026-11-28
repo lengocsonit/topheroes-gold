@@ -101,9 +101,32 @@
     var t = totals();
     if (!t) return "";
     var lines = [];
-    PACKS.forEach(function (p) { var q = state.qty[p.id]; if (q > 0) lines.push(q + " × " + p.name); });
-    return "Chào bạn, mình muốn nạp hộ Gold Top Heroes: " + lines.join(", ") +
-      ". Ước tính: tiền nạp " + vnd(t.nap) + " + gói 25k chuyển vùng " + vnd(t.g25) + " + phí dịch vụ " + vnd(t.fee) + " = " + vnd(t.total) + ".";
+    PACKS.forEach(function (p) { var q = state.qty[p.id]; if (q > 0) lines.push("- " + q + " × " + p.name + " (" + yenFmt(q * p.yen) + ")"); });
+    return "Chào bạn, mình muốn nạp hộ Gold Top Heroes:\n" + lines.join("\n") +
+      "\n\nTạm tính:\n" +
+      "- Tiền nạp: " + vnd(t.nap) + "\n" +
+      "- Gói chuyển vùng 25k: " + vnd(t.g25) + "\n" +
+      "- Phí dịch vụ: " + vnd(t.fee) + "\n" +
+      "Tổng: " + vnd(t.total) + " (tỷ giá Vietcombank " + rateFmt(state.rate) + "đ/¥)";
+  }
+
+  // Sao chép chữ: thử cách đồng bộ trước (chạy được trên iPhone/Safari), rồi tới Clipboard API
+  function copyText(text) {
+    var ok = false;
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+      document.body.appendChild(ta);
+      ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+      ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (e) { ok = false; }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); ok = true; }
+    } catch (e2) { /* bỏ qua */ }
+    return ok;
   }
 
   function renderReceipt() {
@@ -165,22 +188,38 @@
       document.querySelector('[data-act="plus"][data-id="' + p.id + '"]').disabled = q >= p.max;
     });
     renderReceipt();
+    renderOrderPreview();
     renderCompare();
     renderRateBox();
   }
 
   // ===== Gửi đơn: sao chép nội dung đơn rồi mở Zalo =====
   function setupOrderButton() {
+    // Bấm nút: sao chép nội dung đơn rồi để liên kết mở Zalo như bình thường
     $("order-btn").addEventListener("click", function () {
       var text = orderText();
       var hint = $("copy-hint");
       if (!text) { hint.hidden = true; return; }
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () { hint.hidden = false; }, function () { hint.hidden = true; });
-        }
-      } catch (err) { hint.hidden = true; }
+      var ok = copyText(text);
+      hint.textContent = ok
+        ? "Đã sao chép nội dung đơn. Vào Zalo, nhấn giữ ô chat rồi chọn Dán."
+        : "Chưa tự sao chép được. Bấm 'Sao chép nội dung' bên dưới rồi dán vào Zalo.";
+      hint.className = "copy-hint" + (ok ? "" : " bad");
+      hint.hidden = false;
     });
+
+    $("copy-order").addEventListener("click", function () {
+      var btn = $("copy-order");
+      var ok = copyText(orderText());
+      btn.textContent = ok ? "Đã sao chép" : "Hãy chọn và sao chép thủ công";
+      setTimeout(function () { btn.textContent = "Sao chép nội dung"; }, 2000);
+    });
+  }
+
+  function renderOrderPreview() {
+    var text = orderText();
+    $("order-preview").hidden = !text;
+    $("order-text").value = text;
   }
 
   // ===== Sao chép số tài khoản =====
