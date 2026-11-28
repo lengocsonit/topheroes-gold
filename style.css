@@ -256,6 +256,8 @@ h2 { margin: 0 0 8px; font-size: clamp(1.4rem, 5vw, 1.9rem); line-height: 1.2; f
 .r-row .r-v { white-space: nowrap; font-weight: 800; }
 .r-row.r-sep { border-top: 2px dashed var(--line); margin-top: 6px; padding-top: 10px; }
 .r-row.r-muted .r-l, .r-row.r-muted .r-v { color: var(--muted); }
+.r-row.r-sub { background: var(--gold-soft); border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
+.r-row.r-sub .r-v { font-weight: 800; }
 .r-total {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   background: var(--gold); border: 3px solid var(--brown); border-radius: 14px; padding: 12px 14px; margin: 12px 0 8px;
@@ -338,7 +340,7 @@ h2 { margin: 0 0 8px; font-size: clamp(1.4rem, 5vw, 1.9rem); line-height: 1.2; f
   .steps li { grid-template-columns: 46px 1fr auto; align-items: center; padding: 14px 18px 14px 10px; }
   .step-meta { grid-column: 3; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 120px; }
   .packs { grid-template-columns: repeat(3, 1fr); }
-  .formula { grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: center; gap: 10px; }
+  .formula { grid-template-columns: 1.3fr auto 1fr auto 1fr; align-items: center; gap: 10px; }
   .calc { grid-template-columns: 1fr 1fr; gap: 24px; }
   .calc .receipt { position: sticky; top: 16px; }
   .compare { grid-template-columns: repeat(3, 1fr); }
