@@ -91,8 +91,10 @@
     var yen = 0, any = false;
     PACKS.forEach(function (p) { var q = state.qty[p.id]; if (q > 0) { any = true; yen += q * p.yen; } });
     if (!any) return null;
-    yen += ACTIVATION_YEN;
-    return { yen: yen, total: yen * state.rate + SERVICE_FEE_VND };
+    // 3 khoản tách riêng: tiền nạp, gói 25k chuyển vùng, phí dịch vụ (mỗi khoản làm tròn để cộng khớp)
+    var nap = Math.round(yen * state.rate);
+    var g25 = Math.round(ACTIVATION_YEN * state.rate);
+    return { yen: yen, nap: nap, g25: g25, fee: SERVICE_FEE_VND, total: nap + g25 + SERVICE_FEE_VND };
   }
 
   function orderText() {
@@ -101,7 +103,7 @@
     var lines = [];
     PACKS.forEach(function (p) { var q = state.qty[p.id]; if (q > 0) lines.push(q + " × " + p.name); });
     return "Chào bạn, mình muốn nạp hộ Gold Top Heroes: " + lines.join(", ") +
-      ". Ước tính: tiền nạp " + vnd(t.yen * state.rate) + " (đã gồm gói 25k) + phí dịch vụ " + vnd(SERVICE_FEE_VND) + " = " + vnd(t.total) + ".";
+      ". Ước tính: tiền nạp " + vnd(t.nap) + " + gói 25k chuyển vùng " + vnd(t.g25) + " + phí dịch vụ " + vnd(t.fee) + " = " + vnd(t.total) + ".";
   }
 
   function renderReceipt() {
@@ -116,11 +118,11 @@
       var q = state.qty[p.id];
       if (q > 0) rows += '<div class="r-row"><span class="r-l">' + q + ' × ' + p.name + '<small>' + yenFmt(p.yen) + ' mỗi gói</small></span><span class="r-v">' + yenFmt(q * p.yen) + '</span></div>';
     });
-    rows += '<div class="r-row"><span class="r-l">Gói 25k<small>Mua để chuyển vùng, 1 lần mỗi đơn</small></span><span class="r-v">' + yenFmt(ACTIVATION_YEN) + '</span></div>';
-    rows += '<div class="r-row r-sep"><span class="r-l">Tổng tiền yên</span><span class="r-v">' + yenFmt(t.yen) + '</span></div>';
+    rows += '<div class="r-row r-sep"><span class="r-l">Tổng tiền gói</span><span class="r-v">' + yenFmt(t.yen) + '</span></div>';
     rows += '<div class="r-row r-muted"><span class="r-l">Tỷ giá Vietcombank' + (state.live ? '' : '<small>Tạm dùng, chưa lấy được tỷ giá</small>') + '</span><span class="r-v">× ' + rateFmt(state.rate) + 'đ / ¥</span></div>';
-    rows += '<div class="r-row r-sub"><span class="r-l"><b>Tiền nạp</b></span><span class="r-v">' + vnd(t.yen * state.rate) + '</span></div>';
-    rows += '<div class="r-row r-sub"><span class="r-l"><b>Phí dịch vụ</b><small>Cố định 20.000đ mỗi đơn</small></span><span class="r-v">' + vnd(SERVICE_FEE_VND) + '</span></div>';
+    rows += '<div class="r-row r-sub"><span class="r-l"><b>1. Tiền nạp</b></span><span class="r-v">' + vnd(t.nap) + '</span></div>';
+    rows += '<div class="r-row r-sub"><span class="r-l"><b>2. Gói 25k chuyển vùng</b><small>' + yenFmt(ACTIVATION_YEN) + ' × ' + rateFmt(state.rate) + ', 1 lần mỗi đơn</small></span><span class="r-v">' + vnd(t.g25) + '</span></div>';
+    rows += '<div class="r-row r-sub"><span class="r-l"><b>3. Phí dịch vụ</b><small>Cố định mỗi đơn</small></span><span class="r-v">' + vnd(t.fee) + '</span></div>';
     rows += '<div class="r-total"><span>Tổng cộng</span><b>' + vnd(t.total) + '</b></div>';
 
     $("receipt-body").innerHTML = rows;
