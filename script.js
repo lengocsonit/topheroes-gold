@@ -2,20 +2,19 @@
   "use strict";
 
   // ===== Cấu hình =====
-  var ZALO_LINK = "https://zalo.me/0372751032";
-  var FALLBACK_VCB = 168;   // tỷ giá Vietcombank dự phòng (đ/¥) khi không lấy được dữ liệu
-  var MARKUP = 1;           // cộng thêm 1đ mỗi yên
-  var ACTIVATION_YEN = 150; // gói kích hoạt chuyển vùng, tính 1 lần mỗi đơn
-  var SERVICE_FEE_VND = 0;  // phí dịch vụ hiện tại
-  var STALE_DAYS = 4;       // quá số ngày này thì cảnh báo tỷ giá cũ
+  var FALLBACK_RATE = 168;      // tỷ giá dự phòng (đ/¥) khi không lấy được dữ liệu Vietcombank
+  var ACTIVATION_YEN = 150;     // gói kích hoạt chuyển vùng, tính 1 lần mỗi đơn
+  var SERVICE_FEE_VND = 20000;  // phí dịch vụ mỗi đơn
+  var STALE_DAYS = 4;           // quá số ngày này thì cảnh báo tỷ giá cũ
 
+  // Tên gói theo giá ở cửa hàng Việt Nam
   var PACKS = [
-    { id: "s", name: "Gói nhỏ",  yen: 700,  vn: 119000, max: 2 },
-    { id: "m", name: "Gói vừa",  yen: 1450, vn: 229000, max: 1 },
-    { id: "l", name: "Gói lớn",  yen: 2900, vn: 449000, max: 1 }
+    { id: "119", name: "Gói 119k", yen: 700,  bonus: 770,  vn: 119000, max: 2, bars: 1 },
+    { id: "229", name: "Gói 229k", yen: 1450, bonus: 1595, vn: 229000, max: 1, bars: 3 },
+    { id: "449", name: "Gói 449k", yen: 2900, bonus: 3190, vn: 449000, max: 1, bars: 5 }
   ];
 
-  var state = { vcb: FALLBACK_VCB, live: false, updated: null, qty: { s: 0, m: 0, l: 0 } };
+  var state = { rate: FALLBACK_RATE, live: false, updated: null, qty: { "119": 0, "229": 0, "449": 0 } };
 
   // ===== Tiện ích =====
   var nf = new Intl.NumberFormat("vi-VN");
@@ -23,7 +22,6 @@
   function yenFmt(n) { return "¥" + nf.format(n); }
   function rateFmt(n) { return (Math.round(n * 100) / 100).toLocaleString("vi-VN", { maximumFractionDigits: 2 }); }
   function $(id) { return document.getElementById(id); }
-  function appliedRate() { return state.vcb + MARKUP; }
 
   function fmtDateTime(d) {
     var parts = {};
@@ -33,29 +31,43 @@
     return parts.hour + ":" + parts.minute + " ngày " + parts.day + "/" + parts.month + "/" + parts.year + " (giờ Việt Nam)";
   }
 
-  // ===== Gói nạp =====
-  function buildPacks() {
-    var html = PACKS.map(function (p) {
-      return '<article class="pack">' +
-        '<span class="pack-badge">+110%</span>' +
-        '<svg class="pack-art" viewBox="0 0 120 64" aria-hidden="true"><use href="#bar"/></svg>' +
-        '<div class="pack-name">' + p.name + '</div>' +
-        '<div class="pack-yen">' + yenFmt(p.yen) + '</div>' +
-        '<div class="pack-rows">' +
-          '<div class="pack-row"><span>Qua dịch vụ</span><b data-pack-price="' + p.id + '"></b></div>' +
-          '<div class="pack-row"><span>Cửa hàng Việt Nam</span><b>' + vnd(p.vn) + '</b></div>' +
-        '</div>' +
-        '<div class="pack-limit">Tối đa ' + p.max + ' lần mỗi tuần</div>' +
-      '</article>';
-    }).join("");
-    $("packs").innerHTML = html;
+  // Hình thỏi vàng cho thẻ gói (1, 3 hoặc 5 thỏi)
+  function barsSvg(n) {
+    var u = function (x, y, w) { return '<use href="#bar" x="' + x + '" y="' + y + '" width="' + w + '" height="' + Math.round(w * 0.53) + '"/>'; };
+    var body = "";
+    if (n === 1) body = u(50, 36, 100);
+    else if (n === 3) body = u(24, 62, 82) + u(94, 62, 82) + u(59, 28, 82);
+    else body = u(8, 68, 76) + u(62, 68, 76) + u(116, 68, 76) + u(35, 36, 76) + u(89, 36, 76);
+    return '<svg viewBox="0 0 200 130" aria-hidden="true">' +
+      '<ellipse cx="100" cy="112" rx="78" ry="9" fill="#000" opacity=".12"/>' + body +
+      '<use href="#spark" x="30" y="14" width="16" height="16"/><use href="#spark" x="160" y="30" width="11" height="11"/>' +
+      '</svg>';
   }
 
-  // ===== Máy tính =====
+  // ===== Thẻ gói nạp (theo kiểu cửa hàng) =====
+  function buildPacks() {
+    $("packs").innerHTML = PACKS.map(function (p) {
+      return '<article class="pack">' +
+        '<div class="pack-art"><span class="ribbon">+110%</span>' + barsSvg(p.bars) + '</div>' +
+        '<div class="pack-body">' +
+          '<div class="pack-tag">' + p.name + '</div>' +
+          '<div class="pack-gold">' + nf.format(p.yen) + ' + ' + nf.format(p.bonus) + '</div>' +
+          '<div class="pack-unit">Gold Block</div>' +
+          '<div class="pack-btn">' + yenFmt(p.yen) + '</div>' +
+          '<div class="pack-rows">' +
+            '<div class="pack-row"><span>Giá cửa hàng Việt Nam</span><b>' + vnd(p.vn) + '</b></div>' +
+            '<div class="pack-row"><span>Tối đa mỗi tuần</span><b>' + p.max + ' lần</b></div>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join("");
+  }
+
+  // ===== Chọn số lượng =====
   function buildPicker() {
     $("calc-pick").innerHTML = PACKS.map(function (p) {
       return '<div class="pick" id="pick-' + p.id + '">' +
-        '<div class="pick-name"><b>' + p.name + ' ' + yenFmt(p.yen) + '</b><span>Tối đa ' + p.max + ' lần mỗi tuần</span></div>' +
+        '<div class="pick-name"><b>' + p.name + '</b><span>' + yenFmt(p.yen) + ' · tối đa ' + p.max + ' lần mỗi tuần</span></div>' +
         '<div class="stepper">' +
           '<button type="button" data-act="minus" data-id="' + p.id + '" aria-label="Giảm ' + p.name + '">−</button>' +
           '<output id="qty-' + p.id + '" aria-live="polite">0</output>' +
@@ -75,89 +87,69 @@
     });
   }
 
-  function orderText() {
-    var lines = [];
-    var yen = 0;
-    PACKS.forEach(function (p) {
-      var q = state.qty[p.id];
-      if (q > 0) { lines.push(q + " × gói " + yenFmt(p.yen)); yen += q * p.yen; }
-    });
-    if (!lines.length) return "";
+  function totals() {
+    var yen = 0, any = false;
+    PACKS.forEach(function (p) { var q = state.qty[p.id]; if (q > 0) { any = true; yen += q * p.yen; } });
+    if (!any) return null;
     yen += ACTIVATION_YEN;
-    var total = yen * appliedRate() + SERVICE_FEE_VND;
+    return { yen: yen, total: yen * state.rate + SERVICE_FEE_VND };
+  }
+
+  function orderText() {
+    var t = totals();
+    if (!t) return "";
+    var lines = [];
+    PACKS.forEach(function (p) { var q = state.qty[p.id]; if (q > 0) lines.push(q + " × " + p.name); });
     return "Chào bạn, mình muốn nạp hộ Gold Top Heroes: " + lines.join(", ") +
-      " (+ gói kích hoạt ¥150). Tổng ước tính " + vnd(total) + ".";
+      ". Tổng ước tính " + vnd(t.total) + " (đã gồm gói kích hoạt ¥150 và phí dịch vụ 20.000đ).";
   }
 
   function renderReceipt() {
-    var rows = "";
-    var yenTotal = 0;
-    var any = false;
-
-    PACKS.forEach(function (p) {
-      var q = state.qty[p.id];
-      if (q > 0) {
-        any = true;
-        yenTotal += q * p.yen;
-        rows += '<div class="r-row"><span class="r-l">' + q + ' × ' + p.name + ' ' + yenFmt(p.yen) + '</span><span class="r-v">' + yenFmt(q * p.yen) + '</span></div>';
-      }
-    });
-
-    if (!any) {
-      $("receipt-body").innerHTML = '<p class="r-empty">Bấm dấu + để chọn gói bạn muốn nạp</p>';
-      $("order-label").textContent = "Chat Zalo ngay";
+    var t = totals();
+    if (!t) {
+      $("receipt-body").innerHTML = '<p class="r-empty">Bấm dấu + để chọn gói cần nạp</p>';
+      $("order-label").textContent = "Chat Zalo";
       return;
     }
-
-    yenTotal += ACTIVATION_YEN;
-    var rate = appliedRate();
-    var total = yenTotal * rate + SERVICE_FEE_VND;
-
-    rows += '<div class="r-row"><span class="r-l">Gói kích hoạt chuyển vùng<small>Vật phẩm tặng vào tài khoản bạn, tính 1 lần mỗi đơn</small></span><span class="r-v">' + yenFmt(ACTIVATION_YEN) + '</span></div>';
-    rows += '<div class="r-row r-sep"><span class="r-l"><b>Tổng tiền yên</b></span><span class="r-v">' + yenFmt(yenTotal) + '</span></div>';
-    rows += '<div class="r-row r-muted"><span class="r-l">Tỷ giá Vietcombank' + (state.live ? '' : '<small>Tạm dùng, chưa lấy được tỷ giá</small>') + '</span><span class="r-v">' + rateFmt(state.vcb) + 'đ / ¥</span></div>';
-    rows += '<div class="r-row r-muted"><span class="r-l">Cộng thêm</span><span class="r-v">' + MARKUP + 'đ / ¥</span></div>';
-    rows += '<div class="r-row"><span class="r-l">Tỷ giá áp dụng</span><span class="r-v">' + rateFmt(rate) + 'đ / ¥</span></div>';
-    rows += '<div class="r-row r-muted"><span class="r-l">Phí dịch vụ</span><span class="r-v">' + vnd(SERVICE_FEE_VND) + '</span></div>';
-    rows += '<div class="r-total"><span>Bạn trả khoảng</span><b>' + vnd(total) + '</b></div>';
+    var rows = "";
+    PACKS.forEach(function (p) {
+      var q = state.qty[p.id];
+      if (q > 0) rows += '<div class="r-row"><span class="r-l">' + q + ' × ' + p.name + '<small>' + yenFmt(p.yen) + ' mỗi gói</small></span><span class="r-v">' + yenFmt(q * p.yen) + '</span></div>';
+    });
+    rows += '<div class="r-row"><span class="r-l">Gói kích hoạt<small>Vật phẩm mua vào tài khoản bạn, 1 lần mỗi đơn</small></span><span class="r-v">' + yenFmt(ACTIVATION_YEN) + '</span></div>';
+    rows += '<div class="r-row r-sep"><span class="r-l"><b>Tổng tiền yên</b></span><span class="r-v">' + yenFmt(t.yen) + '</span></div>';
+    rows += '<div class="r-row r-muted"><span class="r-l">Tỷ giá Vietcombank' + (state.live ? '' : '<small>Tạm dùng, chưa lấy được tỷ giá</small>') + '</span><span class="r-v">× ' + rateFmt(state.rate) + 'đ / ¥</span></div>';
+    rows += '<div class="r-row"><span class="r-l">Quy đổi sang VNĐ</span><span class="r-v">' + vnd(t.yen * state.rate) + '</span></div>';
+    rows += '<div class="r-row"><span class="r-l">Phí dịch vụ<small>20.000đ mỗi đơn</small></span><span class="r-v">+ ' + vnd(SERVICE_FEE_VND) + '</span></div>';
+    rows += '<div class="r-total"><span>Tổng cộng</span><b>' + vnd(t.total) + '</b></div>';
 
     $("receipt-body").innerHTML = rows;
-    $("order-label").textContent = "Chốt đơn qua Zalo";
+    $("order-label").textContent = "Gửi đơn qua Zalo";
   }
 
   function renderCompare() {
-    var rate = appliedRate();
     $("compare").innerHTML = PACKS.map(function (p) {
       return '<div class="cmp">' +
-        '<div class="cmp-head">' + p.name + ' ' + yenFmt(p.yen) + '</div>' +
+        '<div class="cmp-head">' + p.name + ' <small>(' + yenFmt(p.yen) + ')</small></div>' +
         '<div class="cmp-cols">' +
           '<div class="cmp-col cmp-vn"><span>Cửa hàng Việt Nam</span><b>' + vnd(p.vn) + '</b></div>' +
-          '<div class="cmp-col cmp-us"><span>Qua dịch vụ</span><b>' + vnd(p.yen * rate) + '</b><small>' + nf.format(p.yen) + ' × ' + rateFmt(rate) + '</small></div>' +
+          '<div class="cmp-col cmp-us"><span>Quy đổi từ yên</span><b>' + vnd(p.yen * state.rate) + '</b><small>' + nf.format(p.yen) + ' × ' + rateFmt(state.rate) + '</small></div>' +
         '</div>' +
       '</div>';
     }).join("");
   }
 
-  function renderPackPrices() {
-    var rate = appliedRate();
-    PACKS.forEach(function (p) {
-      var el = document.querySelector('[data-pack-price="' + p.id + '"]');
-      if (el) el.textContent = "≈ " + vnd(p.yen * rate);
-    });
-  }
-
   function renderRateBox() {
     var box = $("rate-box");
     if (state.live && state.updated) {
-      var ageDays = (Date.now() - state.updated.getTime()) / 86400000;
-      var stale = ageDays > STALE_DAYS;
+      var stale = (Date.now() - state.updated.getTime()) / 86400000 > STALE_DAYS;
       box.className = "rate-box" + (stale ? " warn" : "");
-      box.innerHTML = "Tỷ giá Vietcombank (bán tiền mặt, yên Nhật): <b>" + rateFmt(state.vcb) + "đ / ¥</b>" +
+      box.innerHTML = "Tỷ giá Vietcombank (yên Nhật, bán): <b>" + rateFmt(state.rate) + "đ / ¥</b>" +
         "<small>Cập nhật lúc " + fmtDateTime(state.updated) + ". Nguồn: Vietcombank." +
         (stale ? " Tỷ giá này đã cũ, số tiền cuối cùng theo biên lai." : "") + "</small>";
     } else {
       box.className = "rate-box warn";
-      box.innerHTML = "<b>Chưa lấy được tỷ giá Vietcombank.</b> Tạm dùng " + rateFmt(FALLBACK_VCB) + "đ / ¥." +
+      box.innerHTML = "<b>Chưa lấy được tỷ giá Vietcombank.</b> Tạm dùng " + rateFmt(FALLBACK_RATE) + "đ / ¥." +
         "<small>Đây không phải tỷ giá trực tiếp. Số tiền cuối cùng theo tỷ giá lúc mua, ghi trên biên lai.</small>";
     }
   }
@@ -172,11 +164,10 @@
     });
     renderReceipt();
     renderCompare();
-    renderPackPrices();
     renderRateBox();
   }
 
-  // ===== Chốt đơn: sao chép nội dung đơn rồi mở Zalo =====
+  // ===== Gửi đơn: sao chép nội dung đơn rồi mở Zalo =====
   function setupOrderButton() {
     $("order-btn").addEventListener("click", function () {
       var text = orderText();
@@ -190,20 +181,27 @@
     });
   }
 
+  // ===== Sao chép số tài khoản =====
+  function setupCopyBank() {
+    var btn = $("copy-bank");
+    btn.addEventListener("click", function () {
+      var no = $("bank-no").textContent.replace(/\s+/g, "");
+      var done = function () { btn.textContent = "Đã sao chép"; setTimeout(function () { btn.textContent = "Sao chép số tài khoản"; }, 2000); };
+      try { navigator.clipboard.writeText(no).then(done); } catch (err) { /* bỏ qua */ }
+    });
+  }
+
   // ===== Đếm ngược tới lần làm mới giới hạn: 02:00 UTC thứ Hai =====
   function renderCountdown() {
     var now = new Date();
-    var d = now.getUTCDay();
-    var add = (1 - d + 7) % 7;
+    var add = (1 - now.getUTCDay() + 7) % 7;
     var next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, 2, 0, 0);
     if (next <= now.getTime()) next += 7 * 86400000;
     var diff = next - now.getTime();
-    var days = Math.floor(diff / 86400000);
-    var hours = Math.floor((diff % 86400000) / 3600000);
-    $("reset-countdown").textContent = "Còn " + days + " ngày " + hours + " giờ nữa.";
+    $("reset-countdown").textContent = "Còn " + Math.floor(diff / 86400000) + " ngày " + Math.floor((diff % 86400000) / 3600000) + " giờ nữa.";
   }
 
-  // ===== Tỷ giá Vietcombank (file rates.json do GitHub Actions cập nhật) =====
+  // ===== Tỷ giá Vietcombank (rates.json do GitHub Actions cập nhật) =====
   function loadRate() {
     return fetch("rates.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
@@ -211,15 +209,16 @@
         var v = Number(j.jpy_sell);
         var d = j.updated ? new Date(j.updated) : null;
         if (!isFinite(v) || v < 50 || v > 400 || !d || isNaN(d.getTime())) throw new Error("bad");
-        state.vcb = v; state.live = true; state.updated = d;
+        state.rate = v; state.live = true; state.updated = d;
       })
-      .catch(function () { state.vcb = FALLBACK_VCB; state.live = false; state.updated = null; });
+      .catch(function () { state.rate = FALLBACK_RATE; state.live = false; state.updated = null; });
   }
 
   // ===== Khởi động =====
   buildPacks();
   buildPicker();
   setupOrderButton();
+  setupCopyBank();
   renderCountdown();
   render();
   loadRate().then(render);
