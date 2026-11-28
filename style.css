@@ -367,3 +367,22 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .005em; }
 .who { font-weight: 700; }
 .hero .cta-row { margin-top: 2px; }
 .cmp-head small { font-weight: 600; color: var(--muted); font-family: "Nunito", sans-serif; }
+
+/* ---------- Chống tràn ngang trên điện thoại ---------- */
+html, body { max-width: 100%; overflow-x: clip; }
+@media (max-width: 719px) { html, body { overflow-x: hidden; } }
+body { overflow-wrap: break-word; }
+img, svg, video, iframe { max-width: 100%; }
+.hero-grid > *, .calc > *, .two > *, .packs > *, .compare > *, .flow > *, .formula > *, .pick > *, .steps li > *, .cmp-cols > *, .reset-box > * { min-width: 0; }
+.steps li { grid-template-columns: 46px minmax(0, 1fr); }
+.pick { grid-template-columns: minmax(0, 1fr) auto; }
+.cmp-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pack-art { overflow: hidden; }
+.btn { max-width: 100%; }
+@media (min-width: 720px) {
+  .steps li { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .packs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .compare { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .calc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+}
