@@ -1,0 +1,37 @@
+name: Cập nhật tỷ giá Vietcombank
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lấy tỷ giá JPY (bán) từ Vietcombank
+        run: |
+          set -e
+          DATE=$(TZ=Asia/Ho_Chi_Minh date +%F)
+          curl -fsS --retry 3 -H "Accept: application/json" \
+            "https://www.vietcombank.com.vn/api/exchangerates?date=$DATE" -o vcb.json
+          jq '{jpy_sell: (.Data[] | select(.currencyCode=="JPY") | .sell | tonumber), updated: .UpdatedDate, source: "Vietcombank"}' vcb.json > rates.json
+          rm vcb.json
+          cat rates.json
+
+      - name: Lưu nếu có thay đổi
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rates.json
+          if git diff --cached --quiet; then
+            echo "Tỷ giá không đổi."
+          else
+            git commit -m "Cập nhật tỷ giá Vietcombank"
+            git push
+          fi
